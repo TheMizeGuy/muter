@@ -191,7 +191,7 @@ class MuterVisitor: SyntaxAnyVisitor {
         at position: MutationPosition,
         snapshot: MutationOperator.Snapshot
     ) {
-        guard !isDisabled else {
+        guard !isDisabled, !isInsideMacroExpansion(syntax) else {
             return
         }
 
@@ -206,6 +206,21 @@ class MuterVisitor: SyntaxAnyVisitor {
             syntax.codeBlockItemListSyntax,
             schemata
         )
+    }
+
+    // Fork patch #3: mutations inside freestanding macro expansions (#Predicate,
+    // #Preview, ...) rewrite the macro closure body; the expansion then fails to
+    // type-check (e.g. PredicateExpressions.Conditional is not a
+    // StandardPredicateExpression), silently breaking the whole build-for-testing.
+    private func isInsideMacroExpansion(_ node: SyntaxProtocol) -> Bool {
+        var current: Syntax? = node.parent
+        while let ancestor = current {
+            if ancestor.is(MacroExpansionExprSyntax.self) || ancestor.is(MacroExpansionDeclSyntax.self) {
+                return true
+            }
+            current = ancestor.parent
+        }
+        return false
     }
 
     func makeSchemata(
