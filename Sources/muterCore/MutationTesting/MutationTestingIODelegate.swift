@@ -163,8 +163,20 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
         schemata: MutationSchema,
         and fileHandle: FileHandle
     ) async throws -> Process {
-        let testCommandArguments = schemata == .null
+        // Limerino patch: scope the BASELINE run with the same MUTER_ONLY_TESTING
+        // selection the replays use. The conf's raw arguments may carry a broader
+        // target-level -only-testing:; xcodebuild UNIONS -only-testing filters, so
+        // the existing ones must be stripped or the suite-level selection is a
+        // no-op. Only the baseline `test` invocation is touched -- build-for-testing
+        // and coverage discovery read configuration.testCommandArguments elsewhere
+        // and MUST stay unscoped (xctestrun identifier baking / coverage-map
+        // shrinkage). Env unset => raw arguments, upstream behavior.
+        let onlyTesting = MuterConfiguration.muterOnlyTestingArguments
+        let baselineArguments = onlyTesting.isEmpty
             ? configuration.testCommandArguments
+            : configuration.testCommandArguments.filter { !$0.hasPrefix("-only-testing:") } + onlyTesting
+        let testCommandArguments = schemata == .null
+            ? baselineArguments
             : configuration.testWithoutBuildArguments(with: muterTestRunFileName)
 
         let process = process()
