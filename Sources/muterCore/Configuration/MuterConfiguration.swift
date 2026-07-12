@@ -130,12 +130,23 @@ extension MuterConfiguration {
                 testCommandArguments[destinationIndex + 1],
                 "-xctestrun",
                 testRunFile
-            ]
+            ] + Self.muterOnlyTestingArguments
         case .swift:
             return arguments + ["--skip-build"]
         case .unknown:
             return arguments
         }
+    }
+
+
+    /// Limerino patch: xctestrun OnlyTestIdentifiers does not bind Swift
+    /// Testing suites (replays run ZERO tests); CLI -only-testing on
+    /// test-without-building does. The orchestrator passes the paired-suite
+    /// flags via MUTER_ONLY_TESTING (space-separated).
+    static var muterOnlyTestingArguments: [String] {
+        guard let raw = ProcessInfo.processInfo.environment["MUTER_ONLY_TESTING"],
+              !raw.isEmpty else { return [] }
+        return raw.split(separator: " ").map(String.init)
     }
 
     private func indexOfArgument(_ arg: String) -> Int? {
