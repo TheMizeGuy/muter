@@ -35,9 +35,11 @@ struct DiscoverMutationPoints: MutationStep {
 
         return [
             .mutationMappingsDiscovered(mappings),
-            // Pass empty dictionary - ApplySchemata will re-parse files on demand
-            // This prevents memory exhaustion on large codebases (2000+ files)
-            .sourceCodeParsed([:]),
+            // FORK FIX (Limerino): #302 dropped these trees, but the schemata
+            // mapping is keyed by NODE (identity within one tree instance), so
+            // ApplySchemata's re-parse never matched and no mutation was ever
+            // inserted. Retain the discovery trees; memory is fine at our scale.
+            .sourceCodeParsed(discovered.sourceCodeByFilePath),
         ]
     }
 }
@@ -95,6 +97,7 @@ private extension DiscoverMutationPoints {
                         if !schemataMappings.isEmpty {
                             lock.lock()
                             discoveredFiles.mappings.append(contentsOf: schemataMappings)
+                            discoveredFiles.sourceCodeByFilePath[path] = sourceCode.source.code
                             lock.unlock()
                         }
                     }
@@ -144,4 +147,5 @@ private extension DiscoverMutationPoints {
 
 private class DiscoveredFiles {
     var mappings: [SchemataMutationMapping] = []
+    var sourceCodeByFilePath: [FilePath: SourceFileSyntax] = [:]
 }
